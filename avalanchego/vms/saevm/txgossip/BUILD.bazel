@@ -14,6 +14,7 @@ go_library(
     deps = [
         "//ids",
         "//network/p2p/gossip",
+        "//utils/heap",
         "//vms/saevm/params",
         "//vms/saevm/saexec",
         "//vms/saevm/types",
@@ -34,6 +35,7 @@ go_library(
 go_test(
     name = "txgossip_test",
     srcs = [
+        "priority_test.go",
         "relay_flare_test.go",
         "txgossip_test.go",
     ],

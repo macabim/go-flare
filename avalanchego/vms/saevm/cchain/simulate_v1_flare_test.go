@@ -247,3 +247,26 @@ func TestSimulateV1OnExecutedBlock(t *testing.T) {
 	require.EqualValues(t, 1, calls[1].Status)
 	require.Equal(t, blk.Hash(), common.BytesToHash(calls[1].ReturnData), "BLOCKHASH(latest)")
 }
+
+func TestSimulateV1ReportsBlockHeader(t *testing.T) {
+	w := saetest.NewUNSAFEWallet(t, 1, types.LatestSignerForChainID(cparams.LocalFlareChainID))
+	ctx, sut, _ := newSimSUT(t, withFlareChainID(), withMaxAllocFor(w.Addresses()[0]))
+
+	tx := w.SetNonceAndSign(t, 0, &types.LegacyTx{To: &simCounter, Gas: 100_000, GasPrice: big.NewInt(1)})
+	require.NoError(t, sut.ethclient.SendTransaction(ctx, tx))
+	sut.waitForPendingEthTxs(ctx, t, tx)
+	blk := sut.runConsensusLoop(ctx, t)
+
+	var out []struct {
+		Number        hexutil.Uint64 `json:"number"`
+		ParentHash    common.Hash    `json:"parentHash"`
+		Timestamp     hexutil.Uint64 `json:"timestamp"`
+		BaseFeePerGas *hexutil.Big   `json:"baseFeePerGas"`
+	}
+	require.NoError(t, sut.ethclient.Client().CallContext(ctx, &out, "eth_simulateV1", simOpts(simCall(simCounter)), "latest"))
+	require.Len(t, out, 1, "one simulated block")
+	require.Equal(t, blk.NumberU64()+1, uint64(out[0].Number), "the simulated block follows latest")
+	require.Equal(t, blk.Hash(), out[0].ParentHash, "the parent is the canonical latest block")
+	require.NotZero(t, uint64(out[0].Timestamp))
+	require.NotNil(t, out[0].BaseFeePerGas)
+}

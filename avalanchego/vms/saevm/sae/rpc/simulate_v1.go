@@ -48,8 +48,15 @@ type simV1Error struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 }
+
+// simV1BlockResult carries the header fields of the simulated block that
+// Trader reads: the parent names the block that the simulation ran on.
 type simV1BlockResult struct {
-	Calls []simV1CallResult `json:"calls"`
+	Number        hexutil.Uint64    `json:"number"`
+	ParentHash    common.Hash       `json:"parentHash"`
+	Timestamp     hexutil.Uint64    `json:"timestamp"`
+	BaseFeePerGas *hexutil.Big      `json:"baseFeePerGas,omitempty"`
+	Calls         []simV1CallResult `json:"calls"`
 }
 
 var simV1Slots = make(chan struct{}, 4)
@@ -112,7 +119,16 @@ func (b *blockChainAPI) SimulateV1(ctx context.Context, opts simV1Options, tag *
 		results = append(results, item)
 		sdb.Finalise(true)
 	}
-	return []simV1BlockResult{{Calls: results}}, nil
+	out := simV1BlockResult{
+		Number:     hexutil.Uint64(header.Number.Uint64()),
+		ParentHash: header.ParentHash,
+		Timestamp:  hexutil.Uint64(header.Time),
+		Calls:      results,
+	}
+	if header.BaseFee != nil {
+		out.BaseFeePerGas = (*hexutil.Big)(header.BaseFee)
+	}
+	return []simV1BlockResult{out}, nil
 }
 
 // simulateCall mirrors libevm's unexported ethapi.doCall on a caller-owned
